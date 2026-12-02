@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}新建试算 · {{ session.name }}{% endblock %}
+{% block content %}
+<h1>新建开盘成交试算</h1>
+<p class="lede">
+  {{ session.name }} · 沿用均线天数 N = <strong>{{ form.window if form.window is not none else DEFAULT_WINDOW }}</strong>（可在下方修改）。
+  上一交易日 16:30 的目标决定今天开盘补到满仓还是卖到空仓。
+</p>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+<div class="nav-row">
+  <a class="btn" href="/session/{{ session.id }}/replay?window={{ form.window or DEFAULT_WINDOW }}">← 返回并排回放</a>
+</div>
+
+<section class="card">
+  <h2>填写参数并上传开盘价量</h2>
+  <p class="hint" style="margin-top:-4px;">
+    期初现金为非负整数分，满仓手数为正整数手。CSV 表头为
+    <span class="mono">date,open_price,lots</span>：每手开盘价为正整数分，可成交手数为非负整数手。
+    已载入的交易日可只写需要的行；表外交易日视为缺开盘价、当天不成交。
+    某行开盘价留空即表示“缺开盘价”，该日不成交。
+  </p>
+  <form method="post" action="/session/{{ session.id }}/trials" enctype="multipart/form-data">
+    <div class="inline-form" style="margin-bottom:12px;">
+      <label for="window">均线天数 N</label>
+      <input id="window" type="number" name="window" min="1" max="{{ MAX_WINDOW }}"
+             value="{{ form.window if form.window is not none else DEFAULT_WINDOW }}" required>
+      <label for="initial_cash">期初现金（分）</label>
+      <input id="initial_cash" type="number" name="initial_cash" min="0" max="{{ MAX_CASH_CENTS }}"
+             value="{{ form.initial_cash if form.initial_cash is not none else '' }}"
+             placeholder="例如 1000000" required>
+      <label for="full_lots">满仓手数</label>
+      <input id="full_lots" type="number" name="full_lots" min="1" max="{{ MAX_FULL_LOTS }}"
+             value="{{ form.full_lots if form.full_lots is not none else '' }}"
+             placeholder="例如 100" required>
+    </div>
+    <div class="inline-form">
+      <label for="csv_file">开盘价量 CSV</label>
+      <input id="csv_file" type="file" name="csv_file" accept=".csv,text/csv" required>
+      <button class="primary" type="submit">创建试算</button>
+    </div>
+  </form>
+</section>
+
+{% if trials %}
+<section class="card">
+  <h2>已有试算</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:left;">试算</th>
+          <th>N</th>
+          <th>期初现金（分）</th>
+          <th>满仓手数</th>
+          <th>期末现金（分）</th>
+          <th>期末持仓（手）</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in trials %}
+        <tr>
+          <td class="date"><a href="/session/{{ session.id }}/trials/{{ t.id }}">{{ t.name }}</a></td>
+          <td>{{ t.config.window }}</td>
+          <td>{{ t.config.initial_cash }}</td>
+          <td>{{ t.config.full_lots }}</td>
+          <td>{{ t.final_cash }}</td>
+          <td>{{ t.final_lots }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

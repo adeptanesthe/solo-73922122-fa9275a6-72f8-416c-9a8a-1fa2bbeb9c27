@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}{{ trial.name }} · {{ session.name }}{% endblock %}
+{% block content %}
+<h1>{{ trial.name }}</h1>
+<p class="lede">
+  {{ session.name }} · 均线天数 N = <strong>{{ trial.config.window }}</strong>
+  · 期初现金 <strong class="num">{{ trial.config.initial_cash }}</strong> 分
+  · 满仓 <strong class="num">{{ trial.config.full_lots }}</strong> 手
+  · 账户从空仓开始
+</p>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+<div class="nav-row">
+  <a class="btn" href="/session/{{ session.id }}/replay?window={{ trial.config.window }}">← 并排回放</a>
+  <a class="btn" href="/session/{{ session.id }}/trials/new?window={{ trial.config.window }}">新建试算</a>
+  <a class="btn" href="/session/{{ session.id }}/trials/{{ trial.id }}/fork?day={{ day_index }}">在本日改价量，另开试算</a>
+</div>
+
+{% if trial.origin == 'fork' %}
+<div class="notice warn">
+  本试算自试算 {{ trial.source_id }} 在 {{ trial.fork_date }} 改价量另开：
+  该日之前的成交与账面沿用源试算（下表灰底“沿用源试算”行），{{ trial.fork_date }} 起按新价量继续结算。
+</div>
+{% endif %}
+
+{% if trial.source_id and trial.source_id not in (trial_list|map(attribute='id')|list) %}
+<div class="notice warn">
+  源试算已不在本会话中（可能已被淘汰），本试算的已结算明细仍可查看。
+</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><div class="k">已结算交易日</div><div class="v">{{ trial.days|length }}</div></div>
+  <div class="stat"><div class="k">当前现金（分）</div><div class="v">{{ selected_day.cash_after }}</div></div>
+  <div class="stat"><div class="k">当前持仓（手）</div><div class="v">{{ selected_day.lots_after }}</div></div>
+  <div class="stat"><div class="k">剩余调仓手数</div><div class="v">{{ selected_day.remaining_lots }}</div></div>
+</div>
+
+<section class="card">
+  <h2>选定交易日：{{ selected_day.date }}</h2>
+  <form class="toolbar" method="get" action="/session/{{ session.id }}/trials/{{ trial.id }}" style="margin-bottom:14px;">
+    <label for="day" class="muted" style="font-size:13px;">跳到交易日</label>
+    <select id="day" name="day">
+      {% for row in trial.days %}
+      <option value="{{ loop.index0 }}" {% if loop.index0 == day_index %}selected{% endif %}>{{ row.date }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">查看</button>
+    <span class="muted" style="font-size:13px;">或点击下方日期条。</span>
+  </form>
+
+  <div class="day-nav">
+    {% for row in trial.days %}
+    <a href="/session/{{ session.id }}/trials/{{ trial.id }}?day={{ loop.index0 }}"
+       class="{% if loop.index0 == day_index %}cur{% endif %}">{{ row.date }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:left;">字段</th>
+          <th>数值</th>
+          <th style="text-align:left;">说明</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="date">交易日</td>
+          <td>{{ selected_day.date }}</td>
+          <td style="text-align:left;" class="muted">当日开盘按下列价量结算</td>
+        </tr>
+        <tr>
+          <td class="date">上一交易日 16:30 目标</td>
+          <td>
+            {% if selected_day.target_position is none %}
+              —
+            {% elif selected_day.target_position %}
+              <span class="tag hold">持有 {{ selected_day.target_lots }} 手</span>
+            {% else %}
+              <span class="tag flat">空仓</span>
+            {% endif %}
+          </td>
+          <td style="text-align:left;" class="muted">
+            {% if selected_day.target_date %}取自 {{ selected_day.target_date }} 的 16:30 决策{% else %}首个交易日无上一交易日目标{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td class="date">开盘前持仓（手）</td>
+          <td>{{ selected_day.lots_before }}</td>
+          <td style="text-align:left;" class="muted">目标差额 {{ selected_day.requested_lots }}</td>
+        </tr>
+        <tr>
+          <td class="date">开盘前现金（分）</td>
+          <td>{{ selected_day.cash_before }}</td>
+          <td style="text-align:left;" class="muted">成交后 {{ selected_day.cash_after }} 分</td>
+        </tr>
+        <tr>
+          <td class="date">开盘价（分/手）</td>
+          <td>
+            {% if selected_day.price is not none %}{{ selected_day.price }}
+            {% else %}<span class="tag missing">缺开盘价</span>{% endif %}
+          </td>
+          <td style="text-align:left;" class="muted">当日可成交手数：{% if selected_day.available_lots is not none %}{{ selected_day.available_lots }}{% else %}—{% endif %}</td>
+        </tr>
+        <tr>
+          <td class="date">成交</td>
+          <td>
+            {% if selected_day.traded_lots %}
+              <span class="tag {{ selected_day.side }}">{{ selected_day.traded_label }}</span>
+            {% else %}
+              <span class="tag skipped">未成交</span>
+            {% endif %}
+          </td>
+          <td style="text-align:left;" class="muted">{{ selected_day.reason }}</td>
+        </tr>
+        <tr>
+          <td class="date">收盘后持仓（手）</td>
+          <td>{{ selected_day.lots_after }}</td>
+          <td style="text-align:left;" class="muted">剩余调仓手数 {{ selected_day.remaining_lots }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% if selected_day.remaining_lots != 0 and not selected_day.inherited %}
+  <p class="hint">
+    该日未完成的差额不会作废：下一交易日开盘会按最新 16:30 目标与实际持仓重新计算差额。
+  </p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>逐日结算（截至本行）</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:left;">交易日</th>
+          <th>上一日目标</th>
+          <th>差额（手）</th>
+          <th>开盘价（分）</th>
+          <th>可成交（手）</th>
+          <th>成交</th>
+          <th>剩余调仓（手）</th>
+          <th>现金（分）</th>
+          <th>持仓（手）</th>
+          <th style="text-align:left;">备注</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in trial.days %}
+        <tr class="{% if row.inherited %}muted{% endif %}" {% if loop.index0 == day_index %}style="background:#fafbfc;"{% endif %}>
+          <td class="date">
+            <a href="/session/{{ session.id }}/trials/{{ trial.id }}?day={{ loop.index0 }}">{{ row.date }}</a>
+            {% if row.inherited %}<span class="tag inherited">沿用源试算</span>{% endif %}
+          </td>
+          <td>
+            {% if row.target_position is none %}—
+            {% elif row.target_position %}<span class="tag hold">持有</span>
+            {% else %}<span class="tag flat">空仓</span>{% endif %}
+          </td>
+          <td>{{ row.requested_lots }}</td>
+          <td>{% if row.price is not none %}{{ row.price }}{% else %}<span class="tag missing">缺价</span>{% endif %}</td>
+          <td>{% if row.available_lots is not none %}{{ row.available_lots }}{% else %}—{% endif %}</td>
+          <td>
+            {% if row.traded_lots %}<span class="tag {{ row.side }}">{{ row.traded_label }}</span>
+            {% else %}<span class="tag skipped">—</span>{% endif %}
+          </td>
+          <td>{{ row.remaining_lots }}</td>
+          <td>{{ row.cash_after }}</td>
+          <td>{{ row.lots_after }}</td>
+          <td style="text-align:left;" class="muted">{{ row.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="legend">
+    每行先取上一交易日 16:30 目标与开盘前实际持仓的差额，再按当日可成交手数和现金（买入）或持仓（卖出）上限成交整手。
+    未成交的差额在下一交易日开盘按最新目标与实际持仓重算。缺开盘价的一行不成交。
+  </p>
+</section>
+{% endblock %}

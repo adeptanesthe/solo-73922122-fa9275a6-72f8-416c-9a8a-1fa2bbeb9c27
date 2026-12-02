@@ -32,6 +32,18 @@
       {% if not sample_available %}<br><strong>样例文件不可用。</strong>{% endif %}
     </p>
   </section>
+
+  <section class="card">
+    <h2>载入演示数据并直接开一条试算</h2>
+    <form method="post" action="/load-demo">
+      <button class="primary" type="submit" {% if not demo_available %}disabled{% endif %}>载入演示数据</button>
+    </form>
+    <p class="hint">
+      随附的合成行情与开盘价量（N=2、期初现金 500 分、满仓 5 手、开盘价 95–102 分）。
+      2026-03-04 故意缺开盘价，2026-03-06 起先部分成交再补足，便于在任一交易日改价量另开试算。
+      {% if not demo_available %}<br><strong>演示文件不可用。</strong>{% endif %}
+    </p>
+  </section>
 </div>
 
 <section class="card">
@@ -60,6 +72,16 @@
     <dd>
       同一数据、同一均线天数下，页面并排显示两套逐日目标仓位。点开首次仓位分歧，
       可看两边各自采用的报价版本（收盘价 + 版本发布时刻）及各自缺价日期。
+    </dd>
+
+    <dt>开盘成交试算</dt>
+    <dd>
+      在回放页新建试算：沿用当前 N，填期初现金（非负整数分）与满仓手数，上传开盘价量 CSV
+      （<span class="mono">date,open_price,lots</span>：每手开盘价为正整数分，可成交手数为非负整数手）。
+      账户从空仓开始；上一交易日 16:30 的目标决定今天开盘补到满仓还是卖到空仓。
+      按目标差额、当日可成交手数与现金或持仓，能成交几整手就入账几手；缺开盘价的日子不成交；
+      未完成的差额在下次开盘按最新目标与实际持仓重算。
+      在任一试算中选一天改价量即可另开一条试算：该日之前的成交与账面沿用源试算，从该日开盘起继续结算。
     </dd>
   </dl>
 </section>

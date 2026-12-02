@@ -37,6 +37,65 @@
 {% endif %}
 
 <section class="card">
+  <div class="side-head">
+    <h2>开盘成交试算</h2>
+    <span class="sub">沿用当前 N = {{ window }} · 16:30 目标在下一交易日开盘补到满仓 / 卖到空仓</span>
+  </div>
+  <p class="hint" style="margin-top:-4px;">
+    账户从空仓开始；每手开盘价以“分”计。按目标差额、当日可成交手数与现金或持仓，能成交几整手就入账几手；
+    缺开盘价的日子不成交，剩余差额在下次开盘按最新目标与实际持仓重算。
+  </p>
+  <div class="toolbar" style="margin-bottom:12px;">
+    <a class="btn primary" href="/session/{{ session.id }}/trials/new?window={{ window }}">新建试算（上传开盘价量 CSV）</a>
+  </div>
+  {% if trials %}
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:left;">试算</th>
+          <th>N</th>
+          <th>期初现金（分）</th>
+          <th>满仓手数</th>
+          <th>期末现金（分）</th>
+          <th>期末持仓（手）</th>
+          <th>试算日数</th>
+          <th>来源</th>
+          <th style="text-align:left;">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in trials %}
+        <tr class="trial-row">
+          <td class="date"><a href="/session/{{ session.id }}/trials/{{ t.id }}">{{ t.name }}</a></td>
+          <td>{{ t.config.window }}</td>
+          <td>{{ t.config.initial_cash }}</td>
+          <td>{{ t.config.full_lots }}</td>
+          <td>{{ t.final_cash }}</td>
+          <td>{{ t.final_lots }}</td>
+          <td>{{ t.days|length }}</td>
+          <td>
+            {% if t.origin == 'fork' and t.fork_date %}
+              <span class="muted">自 {{ t.fork_date }} 改价量</span>
+            {% else %}
+              <span class="muted">新建</span>
+            {% endif %}
+          </td>
+          <td>
+            <a class="btn" href="/session/{{ session.id }}/trials/{{ t.id }}">逐日明细</a>
+            <a class="btn" href="/session/{{ session.id }}/trials/{{ t.id }}/fork">改价量另开试算</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">还没有试算。新建一条试算后，可在任意交易日改价量，另开一条从该日前成交与账面继续的试算。</p>
+  {% endif %}
+</section>
+
+<section class="card">
   <div class="controls" style="margin-bottom:14px;">
     <form method="get" action="/session/{{ session.id }}/replay">
       <label for="window">均线天数 N</label>

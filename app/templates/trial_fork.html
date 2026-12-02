@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}改价量另开试算 · {{ trial.name }}{% endblock %}
+{% block content %}
+<h1>改价量，另开一条试算</h1>
+<p class="lede">
+  {{ trial.name }} · 均线天数 N = <strong>{{ trial.config.window }}</strong>
+  · 期初现金 <strong class="num">{{ trial.config.initial_cash }}</strong> 分
+  · 满仓 <strong class="num">{{ trial.config.full_lots }}</strong> 手
+</p>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+<div class="nav-row">
+  <a class="btn" href="/session/{{ session.id }}/trials/{{ trial.id }}?day={{ day_index }}">← 返回 {{ trial.name }}</a>
+</div>
+
+<section class="card">
+  <h2>所选交易日：{{ selected_day.date }}</h2>
+  <p class="hint" style="margin-top:-4px;">
+    新试算沿用本试算在该日之前的全部成交与账面（现金、持仓），只替换选中日的开盘价与可成交手数，
+    并从该日开盘起继续结算；其后各日的价量仍沿用本试算。
+  </p>
+
+  <dl class="kv" style="margin-bottom:16px;">
+    <dt>该日开盘前现金（分）</dt>
+    <dd>{{ selected_day.cash_before }}</dd>
+    <dt>该日开盘前持仓（手）</dt>
+    <dd>{{ selected_day.lots_before }}</dd>
+    <dt>该日上一交易日 16:30 目标</dt>
+    <dd>
+      {% if selected_day.target_position is none %}—
+      {% elif selected_day.target_position %}持有 {{ selected_day.target_lots }} 手
+      {% else %}空仓{% endif %}
+      （目标差额 {{ selected_day.requested_lots }} 手）
+    </dd>
+    <dt>原开盘价 / 可成交手数</dt>
+    <dd>
+      {% if selected_day.price is not none %}{{ selected_day.price }} 分
+      {% else %}<span class="tag missing">缺开盘价</span>{% endif %}
+      /
+      {% if selected_day.available_lots is not none %}{{ selected_day.available_lots }} 手{% else %}—{% endif %}
+    </dd>
+    <dt>原该日成交</dt>
+    <dd>
+      {% if selected_day.traded_lots %}{{ selected_day.traded_label }}{% else %}未成交{% endif %}
+      <span class="muted">· {{ selected_day.reason }}</span>
+    </dd>
+  </dl>
+
+  <form class="inline-form" method="post" action="/session/{{ session.id }}/trials/{{ trial.id }}/forks">
+    <input type="hidden" name="day" value="{{ selected_day.date.isoformat() }}">
+    <label for="open_price">新开盘价（正整数分/手）</label>
+    <input id="open_price" type="number" name="open_price" min="1" max="1000000000000000"
+           step="1" value="{{ form.open_price }}" required>    <label for="lots">新可成交手数（非负整数手）</label>
+    <input id="lots" type="number" name="lots" min="0" max="{{ MAX_FULL_LOTS }}"
+           step="1" value="{{ form.lots }}" required>
+    <button class="primary" type="submit">创建新试算</button>
+  </form>
+  <p class="hint">
+    价量无效（价格非正整数、手数为负或非整数）时不会创建新试算，原试算在本会话内仍可查看。
+  </p>
+</section>
+{% endblock %}
