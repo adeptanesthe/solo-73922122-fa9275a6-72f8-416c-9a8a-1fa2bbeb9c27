@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}并排回放 · {{ session.name }}{% endblock %}
+{% block content %}
+<h1>并排回放：{{ session.name }}</h1>
+<p class="lede">
+  {{ dataset_info.trading_days }} 个交易日，{{ dataset_info.records }} 条记录
+  （{{ dataset_info.first_day }} 至 {{ dataset_info.last_day }}；{{ dataset_info.multiple_versions }} 个交易日存在多版报价，
+  {{ dataset_info.late_versions }} 条记录在 {{ DECISION_TIME }} 之后发布）。
+  当前均线天数 N = <strong>{{ window }}</strong>。
+</p>
+
+{% if window_error %}<div class="notice error">{{ window_error }}</div>{% endif %}
+
+<div class="stats">
+  <div class="stat"><div class="k">均线天数 N</div><div class="v">{{ window }}</div></div>
+  <div class="stat"><div class="k">仓位分歧天数</div><div class="v">{{ divergence_count }}</div></div>
+  <div class="stat"><div class="k">16:30 缺价日</div><div class="v">{{ missing_by_stream[STREAM_DECISION]|length }}</div></div>
+  <div class="stat"><div class="k">最终价缺价日</div><div class="v">{{ missing_by_stream[STREAM_FINAL]|length }}</div></div>
+</div>
+
+{% if divergence_count %}
+  <div class="divergence-banner">
+    <div class="big">首次仓位分歧：{{ first_divergence.date }}</div>
+    <div class="muted" style="font-size:13px;margin-top:2px;">
+      这是回放中两套目标仓位第一次不同的一天。点开可查看两边各自采用的报价版本与各自的缺价日期。
+    </div>
+    <div style="margin-top:10px;">
+      <a class="btn primary" href="/session/{{ session.id }}/divergence?window={{ window }}">
+        查看首次分歧详情 →
+      </a>
+    </div>
+  </div>
+{% else %}
+  <div class="notice warn">
+    该均线天数下两套回放的逐日目标仓位完全一致（共 {{ rows|length }} 个交易日），没有仓位分歧。
+  </div>
+{% endif %}
+
+<section class="card">
+  <div class="controls" style="margin-bottom:14px;">
+    <form method="get" action="/session/{{ session.id }}/replay">
+      <label for="window">均线天数 N</label>
+      <input id="window" type="number" name="window" min="1" max="{{ MAX_WINDOW }}" value="{{ window }}">
+      <button type="submit">重新回放</button>
+    </form>
+    <span class="muted" style="font-size:13px;">数据已载入，改天数无需重新导入。</span>
+    {% if divergence_count %}
+      <a class="btn" style="margin-left:auto;" href="/session/{{ session.id }}/divergence?window={{ window }}">首次分歧详情</a>
+    {% endif %}
+  </div>
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr class="grouprow">
+          <th rowspan="2" style="text-align:left;">交易日</th>
+          <th class="left" colspan="4">{{ STREAM_LABELS[STREAM_DECISION] }}</th>
+          <th class="right" colspan="4">{{ STREAM_LABELS[STREAM_FINAL] }}</th>
+          <th rowspan="2">仓位比较</th>
+        </tr>
+        <tr>
+          <th class="left">收盘价</th>
+          <th class="left">采用版本发布</th>
+          <th class="left">前 {{ window }} 日均价</th>
+          <th class="left">目标仓位</th>
+          <th class="right">收盘价</th>
+          <th class="right">采用版本发布</th>
+          <th class="right">前 {{ window }} 日均价</th>
+          <th class="right">目标仓位</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="{% if row.differs %}divergent{% endif %}">
+          <td class="date">{{ row.left.date }}</td>
+          {% for side in ['left', 'right'] %}
+            {% set day = row[side] %}
+            <td class="{{ side }}-cell">
+              {% if day.quote %}{{ day.quote.close }}{% else %}<span class="tag missing">缺价</span>{% endif %}
+            </td>
+            <td class="{{ side }}-cell">
+              {% if day.quote %}<span class="mono">{{ day.quote.published_at|fmt_dt }}</span>{% else %}—{% endif %}
+            </td>
+            <td class="{{ side }}-cell">
+              {% if day.average is not none %}{{ day.average|fmt_num }}{% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td class="{{ side }}-cell">
+              {% if day.position %}<span class="tag hold">持有</span>{% else %}<span class="tag flat">空仓</span>{% endif %}
+              {% if day.carried %}<span class="tag carry" title="缺价、窗口内缺价或前 N 日不足，沿用上次仓位">沿用</span>{% endif %}
+            </td>
+          {% endfor %}
+          <td>
+            {% if row.differs %}<span class="tag missing">分歧</span>{% else %}<span class="muted">一致</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="legend">
+    “沿用”表示该日未产生新信号（当日缺价、回看窗口内有缺价，或前 N 个交易日不足），目标仓位沿用上一次。
+    均价为前 N 个交易日收盘价的简单平均，不含当日。
+  </p>
+</section>
+{% endblock %}

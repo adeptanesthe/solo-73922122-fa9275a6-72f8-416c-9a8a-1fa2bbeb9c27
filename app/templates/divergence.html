@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}首次仓位分歧 · {{ session.name }}{% endblock %}
+{% block content %}
+<h1>首次仓位分歧</h1>
+<p class="lede">{{ session.name }} · 均线天数 N = <strong>{{ window }}</strong> · 共 {{ divergence_count }} 天仓位分歧</p>
+
+{% if window_error %}<div class="notice error">{{ window_error }}</div>{% endif %}
+
+<div style="margin-bottom:16px;">
+  <a class="btn" href="/session/{{ session.id }}/replay?window={{ window }}">← 返回并排回放</a>
+</div>
+
+{% if first %}
+<section class="divergence-banner">
+  <div class="big">{{ first.date }}：两套回放的目标仓位首次不同</div>
+  <div class="muted" style="font-size:13px;margin-top:2px;">
+    这是回放中第一处仓位分歧（第 {{ first.index + 1 }} 个交易日）。
+    下方分别列出两边在该日采用的报价版本，以及各自回看窗口中缺价的日期。
+  </div>
+</section>
+
+<div class="grid two">
+  {% for side in ['left', 'right'] %}
+  {% set day = first[side] %}
+  {% set stream = STREAM_DECISION if side == 'left' else STREAM_FINAL %}
+  <section class="card">
+    <div class="side-head {{ side }}">
+      <h2>{{ STREAM_LABELS[stream] }}</h2>
+    </div>
+    <p class="sub" style="margin-top:-4px;">{{ STREAM_DESCRIPTIONS[stream] }}</p>
+
+    <dl class="kv" style="margin-bottom:16px;">
+      <dt>目标仓位</dt>
+      <dd>
+        {% if day.position %}<span class="tag hold">持有</span>{% else %}<span class="tag flat">空仓</span>{% endif %}
+        {% if day.carried %}<span class="tag carry">沿用上次仓位</span>{% endif %}
+      </dd>
+      <dt>当日采用报价</dt>
+      <dd>
+        {% if day.quote %}
+          <strong>{{ day.quote.close }}</strong>
+          <span class="muted">· 版本发布于</span>
+          <span class="mono">{{ day.quote.published_at|fmt_dt }}</span>
+        {% else %}
+          <span class="tag missing">当日缺价</span>
+        {% endif %}
+      </dd>
+      <dt>前 {{ window }} 日均价</dt>
+      <dd>
+        {% if day.average is not none %}
+          <strong>{{ day.average|fmt_num }}</strong>
+          {% if day.quote %}
+            <span class="muted">· 当日收盘{{ '高于' if day.quote.close > day.average else '不高于' }}均价</span>
+          {% endif %}
+        {% else %}
+          <span class="muted">未计算（缺价或前 N 个交易日不足）</span>
+        {% endif %}
+      </dd>
+    </dl>
+
+    <h2 style="font-size:14px;">该日回看窗口（前 {{ window }} 个交易日）</h2>
+    {% if day.window %}
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:left;">交易日</th>
+            <th>采用收盘价</th>
+            <th>版本发布时刻</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in day.window %}
+          <tr>
+            <td class="date">{{ entry.date }}</td>
+            <td>
+              {% if entry.quote %}{{ entry.quote.close }}{% else %}<span class="tag missing">缺价</span>{% endif %}
+            </td>
+            <td>
+              {% if entry.quote %}<span class="mono">{{ entry.quote.published_at|fmt_dt }}</span>{% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">该日之前不足 {{ window }} 个交易日。</p>
+    {% endif %}
+
+    <h2 style="font-size:14px;margin-top:18px;">该日缺价日期（含回看窗口）</h2>
+    {% if day.missing_dates %}
+      <p>{% for d in day.missing_dates %}<span class="tag missing mono">{{ d }}</span> {% endfor %}</p>
+      <p class="hint">这些日期在该口径下没有可用报价，因此该日未计算信号，仓位沿用上一次。</p>
+    {% else %}
+      <p class="muted">当日及回看窗口内均无缺价。</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<section class="card">
+  <h2>两边为何在此日不同</h2>
+  <dl class="kv">
+    <dt>当日报价版本</dt>
+    <dd>
+      {% if quote_differs %}
+        <span class="tag missing">两边采用的当日报价版本不同</span>
+      {% else %}
+        两边采用的当日报价版本相同
+      {% endif %}
+    </dd>
+    <dt>{{ DECISION_TIME }} 决策回放</dt>
+    <dd>
+      {% if first.left.quote %}
+        16:30 时点可见的最后一版为 {{ first.left.quote.close }}（发布于
+        <span class="mono">{{ first.left.quote.published_at|fmt_dt }}</span>）。
+      {% else %}
+        该日在 16:30 时点尚无可用的已发布版本。
+      {% endif %}
+    </dd>
+    <dt>最终修订价回放</dt>
+    <dd>
+      {% if first.right.quote %}
+        当日最终版本为 {{ first.right.quote.close }}（发布于
+        <span class="mono">{{ first.right.quote.published_at|fmt_dt }}</span>）。
+      {% else %}
+        该日没有任何报价。
+      {% endif %}
+    </dd>
+  </dl>
+</section>
+
+{% else %}
+<div class="notice warn">当前均线天数下没有仓位分歧，因此没有“首次分歧”可展示。可返回回放页调整均线天数。</div>
+{% endif %}
+
+<section class="card">
+  <h2>各口径缺价日期汇总</h2>
+  <div class="grid two">
+    {% for stream in STREAMS %}
+    <div>
+      <h2 style="font-size:14px;color:{{ 'var(--left)' if loop.first else 'var(--right)' }};">
+        {{ STREAM_LABELS[stream] }}
+      </h2>
+      {% if missing_by_stream[stream] %}
+        <p>{% for d in missing_by_stream[stream] %}<span class="tag missing mono">{{ d }}</span> {% endfor %}</p>
+      {% else %}
+        <p class="muted">无缺价日期。</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">
+    “缺价日期”指该口径下无法为整个交易日解析出任何可用报价的日子。
+    窗口内缺价还会额外使次日的信号无法计算、仓位沿用，详见首次分歧页的回看窗口表。
+  </p>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}数据集已失效{% endblock %}
+{% block content %}
+<h1>数据集已失效</h1>
+<div class="notice warn">
+  找不到该数据集。服务重启后内存中的数据集会被清空；请重新导入 CSV 或载入内置样例。
+</div>
+<a class="btn primary" href="/">返回导入页</a>
+{% endblock %}

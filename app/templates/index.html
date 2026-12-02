@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}导入行情 · 均线回放对照{% endblock %}
+{% block content %}
+<h1>导入行情数据</h1>
+<p class="lede">
+  每条记录为一个交易日的某一版收盘价：<span class="mono">交易日, 发布时刻, 整数收盘价</span>。
+  日期与时间使用同一时区（文件中不带时区偏移）。载入一次后可换用不同均线天数反复回放。
+</p>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+<div class="grid two">
+  <section class="card">
+    <h2>导入合成 CSV</h2>
+    <form class="upload" method="post" action="/load" enctype="multipart/form-data">
+      <input type="file" name="file" accept=".csv,text/csv" required>
+      <button class="primary" type="submit">载入</button>
+    </form>
+    <p class="hint">
+      UTF-8 或 GB18030 编码；表头需含 <span class="mono">date, published_at, close</span>。
+      同一交易日可有多条发布时刻不同的记录，代表不同修订版本。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>载入内置样例</h2>
+    <form method="post" action="/load-sample">
+      <button type="submit" {% if not sample_available %}disabled{% endif %}>载入内置样例</button>
+    </form>
+    <p class="hint">
+      样例包含报价迟到（16:30 前无版本）、决策后改价、以及缺价日期，载入后可直接对比两套回放。
+      {% if not sample_available %}<br><strong>样例文件不可用。</strong>{% endif %}
+    </p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>回放口径</h2>
+  <dl class="kv">
+    <dt>数据单位</dt>
+    <dd>一条记录 = 某交易日某个发布时刻的一版整数收盘价；同一交易日可有多版，代表修订。</dd>
+
+    <dt>{{ DECISION_TIME }} 决策回放</dt>
+    <dd>
+      对每个交易日 D，以 D 的 {{ DECISION_TIME }} 为时点做快照：当日收盘价与前 N 个交易日的收盘价，
+      都取“截至 D {{ DECISION_TIME }} 已发布的最后一版”。D 在 {{ DECISION_TIME }} 之后才发布的修订，
+      对 D 的决策不可见，但对后续交易日的决策可见。
+    </dd>
+
+    <dt>最终修订价回放</dt>
+    <dd>每个交易日都取当日最后一次发布的版本，不受发布时刻限制。</dd>
+
+    <dt>持仓规则</dt>
+    <dd>
+      当日收盘价严格高于前 N 个交易日均价 → 持有；否则空仓。均价不含当日。
+      起始空仓；当日缺价、回看窗口内有缺价、或前 N 个交易日不足时，不产生新信号，沿用上次仓位。
+    </dd>
+
+    <dt>对比方式</dt>
+    <dd>
+      同一数据、同一均线天数下，页面并排显示两套逐日目标仓位。点开首次仓位分歧，
+      可看两边各自采用的报价版本（收盘价 + 版本发布时刻）及各自缺价日期。
+    </dd>
+  </dl>
+</section>
+{% endblock %}

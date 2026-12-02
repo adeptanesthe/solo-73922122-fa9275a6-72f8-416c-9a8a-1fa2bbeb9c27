@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}均线回放对照{% endblock %}</title>
+  <style>
+    :root {
+      --ink: #1f2430;
+      --muted: #6b7280;
+      --line: #e3e6ec;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --left: #1d4ed8;
+      --left-soft: #eff4ff;
+      --right: #047857;
+      --right-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --diff: #b91c1c;
+      --diff-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+    }
+    header.top {
+      background: #111827;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header.top a { color: #c7d2fe; text-decoration: none; }
+    header.top .brand { font-weight: 700; font-size: 17px; color: #fff; }
+    header.top .sub { color: #9ca3af; font-size: 13px; }
+    main { max-width: 1320px; margin: 0 auto; padding: 24px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .lede { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .grid { display: grid; gap: 18px; }
+    .grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 14px;
+      min-width: 120px;
+    }
+    .stat .k { color: var(--muted); font-size: 12px; }
+    .stat .v { font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    form.upload { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type=file] { font-size: 14px; }
+    input[type=number] {
+      width: 92px; padding: 7px 10px; border: 1px solid #cbd2dc;
+      border-radius: 7px; font-size: 14px; font-variant-numeric: tabular-nums;
+    }
+    button, .btn {
+      display: inline-block;
+      border: 1px solid #cbd2dc;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 7px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: none;
+      line-height: 1.4;
+    }
+    button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    button:hover, .btn:hover { filter: brightness(0.96); }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+    .notice {
+      border-radius: 8px; padding: 12px 14px; font-size: 14px; margin-bottom: 16px;
+    }
+    .notice.error { background: var(--diff-soft); color: var(--diff); border: 1px solid #fecaca; }
+    .notice.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #fde68a; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    thead th {
+      position: sticky; top: 0; background: #fff; z-index: 1;
+      border-bottom: 2px solid var(--line); text-align: right;
+      padding: 9px 10px; font-weight: 600; white-space: nowrap;
+    }
+    thead tr.grouprow th { text-align: center; font-size: 13px; border-bottom: 1px solid var(--line); }
+    thead tr.grouprow th.left { background: var(--left-soft); color: var(--left); }
+    thead tr.grouprow th.right { background: var(--right-soft); color: var(--right); }
+    tbody td { border-bottom: 1px solid #eff1f5; padding: 7px 10px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tbody td.date { text-align: left; font-weight: 550; }
+    tbody tr:hover { background: #fafbfc; }
+    tbody tr.divergent { background: var(--diff-soft); }
+    tbody tr.divergent:hover { background: #fde9e9; }
+    td.left-cell { border-left: 3px solid #dbeafe; }
+    td.right-cell { border-left: 3px solid #d1fae5; }
+    .tag {
+      display: inline-block; border-radius: 5px; padding: 1px 7px; font-size: 12px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag.hold { background: #dcfce7; color: #166534; }
+    .tag.flat { background: #e5e7eb; color: #4b5563; }
+    .tag.carry { background: var(--warn-soft); color: var(--warn); border: 1px solid #fde68a; }
+    .tag.missing { background: var(--diff-soft); color: var(--diff); border: 1px solid #fecaca; }
+    .tag.badgel { background: var(--left-soft); color: var(--left); }
+    .tag.badger { background: var(--right-soft); color: var(--right); }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; }
+    .side-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+    .side-head h2 { margin: 0; }
+    .side-head .sub { font-size: 12px; color: var(--muted); }
+    .side-head.left h2 { color: var(--left); }
+    .side-head.right h2 { color: var(--right); }
+    .divergence-banner {
+      background: var(--diff-soft); border: 1px solid #fecaca; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px;
+    }
+    .divergence-banner .big { font-size: 17px; font-weight: 650; color: var(--diff); }
+    .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 14px; }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; }
+    .scroll { overflow-x: auto; }
+    .empty { color: var(--muted); padding: 20px 0; }
+    .footer { color: var(--muted); font-size: 12px; margin: 26px 0 10px; text-align: center; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .controls form { display: flex; gap: 8px; align-items: center; }
+    .legend { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <span class="brand">均线回放对照</span>
+    <span class="sub">16:30 决策报价 vs 最终修订价 · 离线回放</span>
+    <span class="sub" style="margin-left:auto;">
+      {% if session is defined and session %}
+        <a href="/session/{{ session.id }}/replay?window={{ window }}">当前数据集：{{ session.name }}</a>
+        · <a href="/">更换数据集</a>
+      {% endif %}
+    </span>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+    <div class="footer">数据仅保存在本机内存中，不联网、不写盘行情；服务重启后需重新载入。</div>
+  </main>
+</body>
+</html>
